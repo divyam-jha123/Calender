@@ -1,12 +1,28 @@
 import { useState } from 'react';
 import { PhotoSection } from './components/PhotoSection';
 import { CalendarSection } from './components/CalendarSection';
-import { MobileNotesSection } from './components/MobileNotesSection';
-import { BottomNav } from './components/BottomNav';
+import { MobileNotesSection } from './components/MobileNotesSection.tsx';
+import { BottomNav } from './components/BottomNav.tsx';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+// Month-specific images — public Unsplash URLs (no CDN required)
+const MONTH_IMAGES = [
+  'https://images.unsplash.com/photo-1491002052546-bf38f186af56?w=800&q=80&fit=crop',   // January  — snowy mountain
+  'https://images.unsplash.com/photo-1517299321609-52687d1bc55a?w=800&q=80&fit=crop',   // February — cherry blossoms in snow
+  'https://images.unsplash.com/photo-1487530811176-3780de880c2d?w=800&q=80&fit=crop',   // March    — cherry blossoms
+  'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800&q=80&fit=crop',   // April    — mountain landscape
+  'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=800&q=80&fit=crop',   // May      — sunlit green field
+  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80&fit=crop',   // June     — tropical beach
+  'https://images.unsplash.com/photo-1473496169904-658ba7c44d8a?w=800&q=80&fit=crop',   // July     — sunny coastline
+  'https://images.unsplash.com/photo-1504701954957-2010ec3bcec1?w=800&q=80&fit=crop',   // August   — golden sunset
+  'https://images.unsplash.com/photo-1508193638397-1c4234db14d8?w=800&q=80&fit=crop',   // September— autumn forest path
+  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&q=80&fit=crop',   // October  — fall lake landscape
+  'https://images.unsplash.com/photo-1418985991508-e47386d96a71?w=800&q=80&fit=crop',   // November — misty forest
+  'https://images.unsplash.com/photo-1482442120256-9c03866de390?w=800&q=80&fit=crop',   // December — winter wonderland
 ];
 
 export interface DateValue {
@@ -147,7 +163,7 @@ export const App = () => {
       {/* ─── DESKTOP VIEW ─── */}
       <div className="hidden md:flex w-[600px] h-[700px] bg-white shadow-2xl flex-col overflow-hidden rounded-lg">
         <PhotoSection
-          imageSrc="/calendar-photo.png"
+          imageSrc={MONTH_IMAGES[monthIndex]}
           month={MONTH_NAMES[monthIndex]}
           year={year}
           onPrev={goToPreviousMonth}
@@ -188,7 +204,7 @@ export const App = () => {
 
         {/* Photo Section — shorter on mobile */}
         <PhotoSection
-          imageSrc="/calendar-photo.png"
+          imageSrc={MONTH_IMAGES[monthIndex]}
           month={MONTH_NAMES[monthIndex]}
           year={year}
           onPrev={goToPreviousMonth}
