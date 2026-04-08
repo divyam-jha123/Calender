@@ -8,10 +8,7 @@ export const NotesSection = ({ lineCount = 5 }: NotesSectionProps) => {
       <span className="text-[11px] font-medium text-gray-500 mb-4">Notes</span>
       <div className="flex flex-col gap-[22px]">
         {Array.from({ length: lineCount }).map((_, i) => (
-          <div
-            key={i}
-            className="w-full border-b border-gray-300"
-          />
+          <input type="text" className="border-b text-gray-700 border-gray-300 h-3 outline-none" />
         ))}
       </div>
     </div>
