@@ -1,3 +1,4 @@
+import { useState, useRef, useEffect } from 'react';
 import type { DateValue } from '../App';
 
 interface CalendarGridProps {
@@ -8,25 +9,31 @@ interface CalendarGridProps {
   hoverDate: DateValue | null;
   onDateSelect: (date: DateValue) => void;
   onDateHover: (date: DateValue | null) => void;
+  onAddNote: (message: string) => void;
+  onClearSelection: () => void;
 }
 
 interface DayCell {
   day: number;
   isCurrentMonth: boolean;
   dayOfWeek: number;
-  /** The actual year this cell belongs to */
   actualYear: number;
-  /** The actual 0-indexed month this cell belongs to */
   actualMonth: number;
 }
 
 const DAY_HEADERS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 function toTimestamp(d: DateValue): number {
   return new Date(d.year, d.month, d.day).getTime();
 }
 
-function buildCalendarGrid(year: number, month: number): DayCell[][] {
+function formatDate(d: DateValue): string {
+  return `${d.day} ${MONTH_SHORT[d.month]}`;
+}
+
+export function buildCalendarGrid(year: number, month: number): DayCell[][] {
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
   const daysInMonth = lastDay.getDate();
@@ -36,8 +43,7 @@ function buildCalendarGrid(year: number, month: number): DayCell[][] {
 
   const cells: DayCell[] = [];
 
-  // Previous month fill
-  const prevDate = new Date(year, month, 0); // last day of prev month
+  const prevDate = new Date(year, month, 0);
   const prevMonthLastDay = prevDate.getDate();
   const prevMonth = prevDate.getMonth();
   const prevYear = prevDate.getFullYear();
@@ -51,7 +57,6 @@ function buildCalendarGrid(year: number, month: number): DayCell[][] {
     });
   }
 
-  // Current month
   for (let d = 1; d <= daysInMonth; d++) {
     cells.push({
       day: d,
@@ -62,7 +67,6 @@ function buildCalendarGrid(year: number, month: number): DayCell[][] {
     });
   }
 
-  // Next month fill — fill up to complete 6 rows (42 cells)
   const nextDate = new Date(year, month + 1, 1);
   const nextMonth = nextDate.getMonth();
   const nextYear = nextDate.getFullYear();
@@ -77,13 +81,11 @@ function buildCalendarGrid(year: number, month: number): DayCell[][] {
     });
   }
 
-  // Split into rows of 7
   const rows: DayCell[][] = [];
   for (let i = 0; i < cells.length; i += 7) {
     rows.push(cells.slice(i, i + 7));
   }
 
-  // Remove trailing rows that are entirely next-month
   while (
     rows.length > 5 &&
     rows[rows.length - 1].every((c) => !c.isCurrentMonth)
@@ -102,23 +104,64 @@ export const CalendarGrid = ({
   hoverDate,
   onDateSelect,
   onDateHover,
+  onAddNote,
+  onClearSelection,
 }: CalendarGridProps) => {
   const rows = buildCalendarGrid(year, month);
 
-  // Determine today's date for highlighting
+  // Popup state
+  const [showPopup, setShowPopup] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Show popup when both start and end are set
+  const rangeComplete = startDate !== null && endDate !== null;
+
+  // Auto-show popup when range completes
+  useEffect(() => {
+    if (rangeComplete) {
+      setShowPopup(true);
+      setNoteText('');
+      // Focus input after render
+      setTimeout(() => inputRef.current?.focus(), 50);
+    } else {
+      setShowPopup(false);
+    }
+  }, [rangeComplete, startDate, endDate]);
+
+  const handleSaveNote = () => {
+    if (noteText.trim()) {
+      onAddNote(noteText);
+      setShowPopup(false);
+      setNoteText('');
+    }
+  };
+
+  const handleDismissPopup = () => {
+    setShowPopup(false);
+    onClearSelection();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleSaveNote();
+    } else if (e.key === 'Escape') {
+      handleDismissPopup();
+    }
+  };
+
+  // Today
   const now = new Date();
   const todayDay = now.getDate();
   const todayMonth = now.getMonth();
   const todayYear = now.getFullYear();
   const isViewingCurrentMonth = year === todayYear && month === todayMonth;
 
-  // Precompute range timestamps
+  // Range timestamps
   const startTs = startDate ? toTimestamp(startDate) : null;
   const endTs = endDate ? toTimestamp(endDate) : null;
   const hoverTs = hoverDate ? toTimestamp(hoverDate) : null;
 
-  // Calculate effective range for visual display
-  // If only start is selected, use hover as provisional end
   let rangeMinTs: number | null = null;
   let rangeMaxTs: number | null = null;
 
@@ -131,7 +174,7 @@ export const CalendarGrid = ({
   }
 
   return (
-    <div className="flex flex-col select-none" onMouseLeave={() => onDateHover(null)}>
+    <div className="flex flex-col select-none relative" onMouseLeave={() => onDateHover(null)}>
       {/* Day headers */}
       <div className="grid grid-cols-7 mb-2">
         {DAY_HEADERS.map((header, idx) => {
@@ -166,7 +209,6 @@ export const CalendarGrid = ({
               cell.isCurrentMonth &&
               cell.day === todayDay;
 
-            // Range classification
             const isStart = startTs !== null && cellTs === startTs;
             const isEnd = endTs !== null && cellTs === endTs;
             const isHoverEnd =
@@ -180,17 +222,13 @@ export const CalendarGrid = ({
               rangeMaxTs !== null &&
               cellTs > rangeMinTs &&
               cellTs < rangeMaxTs;
-            const isProvisionalRange = endTs === null; // using hover
+            const isProvisionalRange = endTs === null;
 
-            // Position in row for rounded edges on range band
             const isRangeStart =
               rangeMinTs !== null && cellTs === rangeMinTs;
             const isRangeEnd =
               rangeMaxTs !== null && cellTs === rangeMaxTs;
 
-            // --- Build class names ---
-
-            // Text colour
             let textColor = 'text-gray-800';
             if (!cell.isCurrentMonth) {
               textColor = 'text-muted';
@@ -198,15 +236,13 @@ export const CalendarGrid = ({
               textColor = 'text-accent';
             }
 
-            // Cell wrapper — holds the background band for range
             let bandClass = '';
             if (isInRange || isRangeStart || isRangeEnd) {
               if (isProvisionalRange) {
-                bandClass = 'bg-accent/8p';
+                bandClass = 'bg-accent/8';
               } else {
-                bandClass = 'bg-accent/25';
+                bandClass = 'bg-accent/15';
               }
-              // Round the left edge on range start, right edge on range end
               if (isRangeStart && isRangeEnd) {
                 bandClass += ' rounded-full';
               } else if (isRangeStart) {
@@ -216,13 +252,11 @@ export const CalendarGrid = ({
               }
             }
 
-            // Inner circle for start/end/today/hover
-            // Every cell gets w-7 h-7 to prevent layout shift
             let circleClass = 'w-7 h-7';
             if (isStart || isEnd) {
               circleClass =
                 'bg-accent text-white rounded-full w-7 h-7 font-bold';
-              textColor = ''; // override
+              textColor = '';
             } else if (isHoverEnd) {
               circleClass =
                 'border-2 border-accent/40 rounded-full w-7 h-7';
@@ -252,6 +286,53 @@ export const CalendarGrid = ({
           })}
         </div>
       ))}
+
+      {/* Add Note Popup — appears when range is fully selected */}
+      {showPopup && startDate && endDate && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/60 backdrop-blur-[2px] rounded-lg">
+          <div className="bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden w-[260px]">
+            {/* Header */}
+            <div className="bg-accent/10 px-4 py-2.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-accent tracking-wide uppercase">Add Note</span>
+              </div>
+              <span className="text-[11px] text-gray-500 font-medium">
+                {formatDate(startDate)} → {formatDate(endDate)}
+              </span>
+            </div>
+
+            {/* Input */}
+            <div className="p-3">
+              <input
+                ref={inputRef}
+                type="text"
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Type your note..."
+                className="w-full px-3 py-2 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-lg outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all placeholder:text-gray-400"
+              />
+
+              {/* Buttons */}
+              <div className="flex items-center justify-end gap-2 mt-2.5">
+                <button
+                  onClick={handleDismissPopup}
+                  className="px-3 py-1.5 text-[12px] font-medium text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveNote}
+                  disabled={!noteText.trim()}
+                  className="px-4 py-1.5 text-[12px] font-semibold text-white bg-accent hover:bg-accent-dark rounded-md transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

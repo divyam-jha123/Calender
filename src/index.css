@@ -24,4 +24,18 @@
     align-items: center;
     min-height: 100vh;
   }
+
+  /* On mobile, body should stretch to fill the screen */
+  @media (max-width: 767px) {
+    body {
+      align-items: flex-start;
+      background-color: #fff;
+    }
+
+    #root {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+  }
 }
